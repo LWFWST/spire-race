@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Security;
 using System.Net.WebSockets;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
@@ -20,7 +22,7 @@ public sealed class RaceApiClient : IDisposable
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
     };
 
-    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15) };
+    private readonly HttpClient _http;
     private readonly CancellationTokenSource _shutdown = new();
     private readonly SemaphoreSlim _refreshLock = new(1, 1);
     private ClientWebSocket? _socket;
@@ -43,6 +45,7 @@ public sealed class RaceApiClient : IDisposable
     public RaceApiClient(RaceSettings settings)
     {
         Settings = settings;
+        _http = OfficialTlsPolicy.CreateHttpClient(TimeSpan.FromSeconds(15));
         UpdateAuthorization();
     }
 
@@ -119,7 +122,7 @@ public sealed class RaceApiClient : IDisposable
         if (!string.IsNullOrEmpty(uri.Query) || !string.IsNullOrEmpty(uri.Fragment))
             throw new InvalidOperationException("服务器地址不能包含查询参数或片段");
         string normalized = uri.AbsoluteUri.TrimEnd('/');
-        using HttpClient probe = new() { Timeout = TimeSpan.FromSeconds(8) };
+        using HttpClient probe = OfficialTlsPolicy.CreateHttpClient(TimeSpan.FromSeconds(8));
         using HttpResponseMessage response = await probe.GetAsync(normalized + "/healthz", cancellationToken);
         if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"服务器健康检查失败：{(int)response.StatusCode}");
         byte[] payload = await response.Content.ReadAsByteArrayAsync(cancellationToken);
@@ -254,7 +257,10 @@ public sealed class RaceApiClient : IDisposable
                 _socket?.Dispose();
                 _socket = new ClientWebSocket();
                 _socket.Options.SetRequestHeader("Authorization", "Bearer " + Settings.AccessToken);
-                await _socket.ConnectAsync(BuildWebSocketUri(), cancellationToken);
+                Uri endpoint = BuildWebSocketUri();
+                _socket.Options.RemoteCertificateValidationCallback = (_, certificate, _, errors) =>
+                    OfficialTlsPolicy.Validate(endpoint, certificate, errors);
+                await _socket.ConnectAsync(endpoint, cancellationToken);
                 ConnectionStatus?.Invoke("实时连接已建立");
                 retry = TimeSpan.FromSeconds(1);
                 await ReceiveLoopAsync(_socket, cancellationToken);
@@ -400,6 +406,50 @@ public sealed class RaceApiClient : IDisposable
         _http.Dispose();
         _refreshLock.Dispose();
         _shutdown.Dispose();
+    }
+}
+
+internal static class OfficialTlsPolicy
+{
+    // SHA-256 of the official certificate's SubjectPublicKeyInfo. This allows the
+    // bundled RSA certificate to work on clients whose root store cannot build the
+    // TrustAsia chain, without weakening TLS for third-party servers.
+    private static readonly byte[] OfficialPublicKeySha256 =
+        Convert.FromHexString("b94aad0507a2c40fee303adf741e04308b4cee0b4e43af95e9d121336e35df61");
+
+    public static HttpClient CreateHttpClient(TimeSpan timeout)
+    {
+        HttpClientHandler handler = new()
+        {
+            ServerCertificateCustomValidationCallback = (request, certificate, _, errors) =>
+                Validate(request.RequestUri, certificate, errors)
+        };
+        return new HttpClient(handler) { Timeout = timeout };
+    }
+
+    public static bool Validate(Uri? endpoint, X509Certificate? certificate, SslPolicyErrors errors)
+    {
+        if (errors == SslPolicyErrors.None) return true;
+        if (endpoint == null || !string.Equals(endpoint.Host, "spirerace.site", StringComparison.OrdinalIgnoreCase)) return false;
+        if (certificate == null || (errors & (SslPolicyErrors.RemoteCertificateNameMismatch | SslPolicyErrors.RemoteCertificateNotAvailable)) != 0) return false;
+
+        X509Certificate2? ownedCertificate = null;
+        try
+        {
+            X509Certificate2 certificate2 = certificate as X509Certificate2 ?? (ownedCertificate = new X509Certificate2(certificate));
+            DateTime utcNow = DateTime.UtcNow;
+            if (utcNow < certificate2.NotBefore.ToUniversalTime() || utcNow > certificate2.NotAfter.ToUniversalTime()) return false;
+            byte[] publicKeyHash = SHA256.HashData(certificate2.PublicKey.ExportSubjectPublicKeyInfo());
+            return CryptographicOperations.FixedTimeEquals(publicKeyHash, OfficialPublicKeySha256);
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
+        finally
+        {
+            ownedCertificate?.Dispose();
+        }
     }
 }
 

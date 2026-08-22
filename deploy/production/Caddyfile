@@ -1,4 +1,6 @@
 spirerace.site {
+    tls /certs/spirerace.site_bundle.pem /certs/spirerace.site.key
+
     encode zstd gzip
     reverse_proxy backend:8080
 

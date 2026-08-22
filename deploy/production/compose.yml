@@ -71,7 +71,7 @@ services:
       SPIRE_RACE_ALLOWED_GAME_VERSION: "0.111.0"
       SPIRE_RACE_ALLOWED_GAME_SHA256: 0861bfa1df347538d932f22d580e75420f08082792eb914e53b4882764acdbe9
       SPIRE_RACE_ALLOWED_PCK_SHA256: c60f672ee7804e6aefa1e19a582fa1c80b126a7b0eef4d084d3abf110df2eab7
-      SPIRE_RACE_ALLOWED_MOD_SHA256: 79900aac5e3d856f688820f4e31961863b6b297a65a9be8eaf07e1dcca487598,b93a841775913deba8a1e0181e0a17d7ec5534b0e2559ef8cc73627e4765abe3,ae546c66a07913055e5f80a117ecc9f222985887b9ac88e17b21af1ef0980808
+      SPIRE_RACE_ALLOWED_MOD_SHA256: 79900aac5e3d856f688820f4e31961863b6b297a65a9be8eaf07e1dcca487598,b93a841775913deba8a1e0181e0a17d7ec5534b0e2559ef8cc73627e4765abe3,ae546c66a07913055e5f80a117ecc9f222985887b9ac88e17b21af1ef0980808,ce38ca846a447be89356c84ac443f27bc224e1adbd4b462fc62ee0fa932da668
     read_only: true
     tmpfs:
       - /tmp:size=32m,mode=1777
@@ -88,6 +88,8 @@ services:
       - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs/spirerace.site_bundle.pem:/certs/spirerace.site_bundle.pem:ro
+      - ./certs/spirerace.site.key:/certs/spirerace.site.key:ro
       - caddy-data:/data
       - caddy-config:/config
     mem_limit: 160m
