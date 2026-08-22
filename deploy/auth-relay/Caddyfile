@@ -1,0 +1,12 @@
+107-170-44-203.sslip.io {
+    @denied not remote_ip 82.156.34.63
+    respond @denied 403
+    reverse_proxy relay:8081
+
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        -Server
+    }
+}

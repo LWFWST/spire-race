@@ -1,0 +1,9 @@
+{
+  "title": "Spire Race | 尖塔竞速",
+  "description": "《杀戮尖塔 2》双队同种子竞速平台。\n\n功能：\n• 1v1、2v2、3v3、4v4 同种子竞速\n• 匹配、排位、私人房与 Elo 排名\n• 好友、队伍、排行榜与可视化战绩\n• 服务器计时、SL 配额、掉线重连与认证结果\n• 支持官方服务器和第三方自建服务器\n\n当前支持游戏版本：v0.111.0\n官方服务：https://spirerace.site\n\n需要正版《杀戮尖塔 2》和网络连接。本项目为社区 Mod，与 Mega Crit 或 Valve 无隶属关系。",
+  "visibility": "private",
+  "changeNote": "0.1.0 初始发行版",
+  "tags": [],
+  "dependencies": [],
+  "contentDescriptors": []
+}

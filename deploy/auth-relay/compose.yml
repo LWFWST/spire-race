@@ -1,0 +1,39 @@
+name: spirerace-auth-relay
+
+services:
+  relay:
+    build:
+      context: .
+      dockerfile: relay.Dockerfile
+    image: spirerace/auth-relay:local
+    restart: unless-stopped
+    environment:
+      SPIRE_RACE_RELAY_ADDR: :8081
+      SPIRE_RACE_RELAY_SECRET: ${RELAY_SECRET}
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    mem_limit: 160m
+    networks: [internal]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [relay]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    mem_limit: 160m
+    networks: [internal]
+
+networks:
+  internal:
+
+volumes:
+  caddy-data:
+  caddy-config:

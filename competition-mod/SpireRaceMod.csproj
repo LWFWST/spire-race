@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>spire_race</AssemblyName>
+    <RootNamespace>SpireRace</RootNamespace>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <STS2GameDir Condition="'$(STS2GameDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Slay the Spire 2</STS2GameDir>
+    <STS2DataDir>$(STS2GameDir)\data_sts2_windows_x86_64</STS2DataDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="sts2" HintPath="$(STS2DataDir)\sts2.dll" Private="false" />
+    <Reference Include="GodotSharp" HintPath="$(STS2DataDir)\GodotSharp.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="$(STS2DataDir)\0Harmony.dll" Private="false" />
+    <Reference Include="Steamworks.NET" HintPath="$(STS2DataDir)\Steamworks.NET.dll" Private="false" />
+  </ItemGroup>
+  <Target Name="StageMod" AfterTargets="Build">
+    <MakeDir Directories="$(MSBuildProjectDirectory)\dist" />
+    <Delete Files="$(MSBuildProjectDirectory)\dist\assets\ui\mode_match.png;$(MSBuildProjectDirectory)\dist\assets\ui\mode_ranked.png;$(MSBuildProjectDirectory)\dist\assets\ui\mode_room.png" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(MSBuildProjectDirectory)\dist\spire_race.dll" />
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\mod.json" DestinationFiles="$(MSBuildProjectDirectory)\dist\mod.json" />
+  </Target>
+</Project>

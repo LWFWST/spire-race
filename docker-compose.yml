@@ -1,0 +1,52 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: spire_race
+      POSTGRES_USER: spire_race
+      POSTGRES_PASSWORD: local-spire-race
+    ports: ["5432:5432"]
+    volumes:
+      - spire-race-postgres:/var/lib/postgresql/data
+      - ./backend/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spire_race -d spire_race"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6379:6379"]
+    volumes: ["spire-race-redis:/data"]
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: spire-race
+      MINIO_ROOT_PASSWORD: local-spire-race-secret
+    ports: ["9000:9000", "9001:9001"]
+    volumes: ["spire-race-minio:/data"]
+  backend:
+    build: ./backend
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      SPIRE_RACE_ADDR: :8080
+      SPIRE_RACE_PUBLIC_URL: http://127.0.0.1:8080
+      SPIRE_RACE_TOKEN_SECRET: local-token-secret-change-me
+      SPIRE_RACE_ADMIN_TOKEN: local-admin
+      SPIRE_RACE_DEV_AUTH: "true"
+      SPIRE_RACE_DATABASE_URL: postgres://spire_race:local-spire-race@postgres:5432/spire_race?sslmode=disable
+      SPIRE_RACE_REDIS_URL: redis://redis:6379/0
+      SPIRE_RACE_OBJECT_STORE_URL: http://minio:9000
+      SPIRE_RACE_OBJECT_STORE_ACCESS_KEY: spire-race
+      SPIRE_RACE_OBJECT_STORE_SECRET_KEY: local-spire-race-secret
+      SPIRE_RACE_OBJECT_STORE_BUCKET: spire-race-evidence
+      SPIRE_RACE_ALLOWED_MOD_SHA256: ae546c66a07913055e5f80a117ecc9f222985887b9ac88e17b21af1ef0980808
+    ports: ["8080:8080"]
+
+volumes:
+  spire-race-postgres:
+  spire-race-redis:
+  spire-race-minio:

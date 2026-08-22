@@ -1,0 +1,104 @@
+name: spirerace
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: spirerace
+      POSTGRES_USER: spirerace
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    command: ["postgres", "-c", "shared_buffers=128MB", "-c", "max_connections=100"]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spirerace -d spirerace"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    mem_limit: 512m
+    networks: [internal]
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "96mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis-data:/data
+    mem_limit: 160m
+    networks: [internal]
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
+    volumes:
+      - evidence-data:/data
+    mem_limit: 320m
+    networks: [internal]
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend.Dockerfile
+    image: spirerace/backend:local
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      minio:
+        condition: service_started
+    environment:
+      SPIRE_RACE_ADDR: :8080
+      SPIRE_RACE_PUBLIC_URL: https://spirerace.site
+      SPIRE_RACE_TOKEN_SECRET: ${TOKEN_SECRET}
+      SPIRE_RACE_ADMIN_TOKEN: ${ADMIN_TOKEN}
+      SPIRE_RACE_DEV_AUTH: "false"
+      SPIRE_RACE_STEAM_RELAY_URL: ${STEAM_RELAY_URL}
+      SPIRE_RACE_STEAM_RELAY_SECRET: ${STEAM_RELAY_SECRET}
+      SPIRE_RACE_DATABASE_URL: postgres://spirerace:${POSTGRES_PASSWORD}@postgres:5432/spirerace?sslmode=disable
+      SPIRE_RACE_REDIS_URL: redis://redis:6379/0
+      SPIRE_RACE_OBJECT_STORE_URL: http://minio:9000
+      SPIRE_RACE_OBJECT_STORE_ACCESS_KEY: ${MINIO_ACCESS_KEY}
+      SPIRE_RACE_OBJECT_STORE_SECRET_KEY: ${MINIO_SECRET_KEY}
+      SPIRE_RACE_OBJECT_STORE_BUCKET: spire-race-evidence
+      SPIRE_RACE_ALLOWED_GAME_VERSION: "0.111.0"
+      SPIRE_RACE_ALLOWED_GAME_SHA256: 0861bfa1df347538d932f22d580e75420f08082792eb914e53b4882764acdbe9
+      SPIRE_RACE_ALLOWED_PCK_SHA256: c60f672ee7804e6aefa1e19a582fa1c80b126a7b0eef4d084d3abf110df2eab7
+      SPIRE_RACE_ALLOWED_MOD_SHA256: 79900aac5e3d856f688820f4e31961863b6b297a65a9be8eaf07e1dcca487598,b93a841775913deba8a1e0181e0a17d7ec5534b0e2559ef8cc73627e4765abe3,ae546c66a07913055e5f80a117ecc9f222985887b9ac88e17b21af1ef0980808
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    mem_limit: 320m
+    networks: [internal]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [backend]
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    mem_limit: 160m
+    networks: [internal]
+
+networks:
+  internal:
+
+volumes:
+  postgres-data:
+  redis-data:
+  evidence-data:
+  caddy-data:
+  caddy-config:

@@ -1,0 +1,211 @@
+openapi: 3.1.0
+info:
+  title: 尖塔竞速 API
+  version: 0.1.0
+servers:
+  - url: http://127.0.0.1:8080
+paths:
+  /healthz:
+    get:
+      responses:
+        '200': { description: healthy }
+  /v1/time:
+    get:
+      summary: Return authoritative UTC time for minimum-RTT midpoint clock synchronization
+      responses:
+        '200': { description: Server UTC timestamp }
+  /v1/auth/dev:
+    post:
+      summary: Create a local development session
+      responses:
+        '200': { description: Session token }
+  /v1/auth/steam/start:
+    post:
+      summary: Start Steam OpenID device binding
+      responses:
+        '200': { description: Browser URL and device code }
+  /v1/auth/steam/poll:
+    post:
+      summary: Poll Steam OpenID device binding
+      responses:
+        '200': { description: Pending or authenticated session }
+  /v1/me:
+    get:
+      summary: Read the authenticated player's profile and ratings
+      responses:
+        '200': { description: Profile }
+    patch:
+      summary: Change the authenticated player's display name
+      responses:
+        '200': { description: Updated profile }
+  /v1/players/{playerId}/profile:
+    get:
+      summary: Read another player's public profile
+      responses:
+        '200': { description: Public profile }
+        '403': { description: Profile hidden by a block }
+  /v1/players/{playerId}/matches:
+    get:
+      summary: Read another player's recent match history
+      responses:
+        '200': { description: Recent matches }
+        '403': { description: History hidden by a block }
+  /v1/friends:
+    get:
+      summary: List friends, requests and blocks
+      responses:
+        '200': { description: Social list }
+  /v1/friends/{playerId}/block:
+    post:
+      summary: Block a player and remove any friendship
+      responses:
+        '200': { description: Player blocked }
+    delete:
+      summary: Remove a block created by the authenticated player
+      responses:
+        '204': { description: Block removed }
+  /v1/parties:
+    post:
+      summary: Create a visual party for 2v2 or larger matchmaking
+      responses:
+        '201': { description: Party with member profile slots }
+  /v1/parties/join:
+    post:
+      summary: Join a party with its secondary invite code
+      responses:
+        '200': { description: Updated party }
+  /v1/parties/{partyId}:
+    get:
+      summary: Read a party as one of its members
+      responses:
+        '200': { description: Party with member profile slots }
+    delete:
+      summary: Leave the party or disband it as owner
+      responses:
+        '204': { description: Left or disbanded }
+  /v1/parties/{partyId}/invite:
+    post:
+      summary: Invite an accepted friend to the party
+      responses:
+        '202': { description: Realtime invite sent }
+  /v1/queue:
+    post:
+      summary: Join matchmaking
+      responses:
+        '202': { description: Queue ticket }
+    delete:
+      summary: Leave matchmaking
+      responses:
+        '204': { description: Removed }
+  /v1/rooms:
+    get:
+      summary: List joinable custom rooms
+      responses:
+        '200': { description: Rooms }
+    post:
+      summary: Create a custom room
+      responses:
+        '201': { description: Room }
+  /v1/rooms/{roomId}:
+    get:
+      summary: Read the two-team room lobby and member readiness
+      responses:
+        '200': { description: Room lobby }
+    patch:
+      summary: Update room name, team size and rules as owner; changing rules clears non-owner readiness
+      responses:
+        '200': { description: Updated room lobby }
+        '403': { description: Only the owner may update rules }
+        '409': { description: New team size cannot contain the occupied slots }
+    delete:
+      summary: Leave the room; the owner disbands it for every member
+      responses:
+        '204': { description: Left or disbanded }
+  /v1/rooms/{roomId}/ready:
+    post:
+      summary: Set a non-owner room member's ready state
+      responses:
+        '200': { description: Updated room lobby }
+  /v1/rooms/{roomId}/team:
+    post:
+      summary: Move a room member between the two team slot groups
+      responses:
+        '200': { description: Updated room lobby }
+  /v1/rooms/{roomId}/start:
+    post:
+      summary: Start as owner after both teams are full and all non-owner members are ready
+      responses:
+        '201': { description: Custom match created }
+        '403': { description: Only the owner may start }
+        '409': { description: Teams are not full or players are not ready }
+  /v1/leaderboards:
+    get:
+      summary: Read a seasonal or lifetime leaderboard
+      responses:
+        '200': { description: Leaderboard entries }
+  /v1/matches/{matchId}:
+    get:
+      summary: Read match state and provisional result
+      parameters:
+        - in: path
+          name: matchId
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Match }
+  /v1/matches/{matchId}/progress:
+    post:
+      summary: Append strictly sequenced authoritative progress
+      responses:
+        '200': { description: Updated match }
+        '409': { description: Invalid transition or replay }
+  /v1/matches/{matchId}/heartbeat:
+    post:
+      summary: Keep a team reconnectable and prevent ten-minute auto-forfeit
+      responses:
+        '204': { description: Heartbeat accepted }
+  /v1/matches/{matchId}/ready:
+    post:
+      summary: Confirm client entered the official lobby; last participant schedules a ten-second synchronized start
+      responses:
+        '202': { description: Waiting for more participants }
+        '200': { description: Unified start scheduled }
+  /v1/matches/{matchId}/sl:
+    post:
+      summary: Consume an SL after an official save-and-quit is resumed, or use the legacy team vote flow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [team_id, kind]
+              properties:
+                team_id: { type: string }
+                kind: { type: string, enum: [combat, room] }
+                official:
+                  type: boolean
+                  description: True when the official lobby host resumed an official save-and-quit; consumes quota immediately.
+      responses:
+        '202': { description: Legacy vote recorded, awaiting teammates }
+        '200': { description: Official resume or unanimous legacy vote accepted and quota consumed }
+  /v1/matches/{matchId}/abandon:
+    post:
+      summary: Freeze this team's score; resolve after the opponent finishes, strictly surpasses it, also abandons, or the match times out
+      responses:
+        '200': { description: Forfeit recorded }
+  /v1/integrity/report:
+    post:
+      summary: Submit pre-match integrity evidence
+      responses:
+        '200': { description: Certification decision }
+  /v1/telemetry:
+    post:
+      summary: Submit an idempotent telemetry batch
+      responses:
+        '202': { description: Accepted }
+  /v1/ws:
+    get:
+      summary: Realtime WebSocket channel
+      responses:
+        '101': { description: Switching protocols }

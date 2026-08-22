@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package spirerace.v1;
+
+option go_package = "spirerace/contracts/v1;contractsv1";
+option csharp_namespace = "SpireRace.Contracts.V1";
+
+enum QueueMode {
+  QUEUE_MODE_UNSPECIFIED = 0;
+  QUEUE_MODE_CASUAL = 1;
+  QUEUE_MODE_RANKED = 2;
+  QUEUE_MODE_CUSTOM = 3;
+}
+
+enum RunState {
+  RUN_STATE_UNSPECIFIED = 0;
+  RUN_STATE_READY = 1;
+  RUN_STATE_RUNNING = 2;
+  RUN_STATE_DEAD = 3;
+  RUN_STATE_VICTORY = 4;
+  RUN_STATE_ABANDONED = 5;
+}
+
+message QueueRequest {
+  QueueMode mode = 1;
+  uint32 team_size = 2;
+  string hero_id = 3;
+  string party_id = 4;
+  uint32 ping_ms = 5;
+}
+
+message RuleSet {
+  string seed = 1;
+  uint32 ascension = 2;
+  uint32 combat_sl = 3;
+  uint32 room_sl = 4;
+  bool retry_enabled = 5;
+  uint32 duration_seconds = 6;
+}
+
+message MatchAssignment {
+  string match_id = 1;
+  string team_id = 2;
+  string steam_lobby_role = 3;
+  int64 start_at_unix_ms = 4;
+  RuleSet rules = 5;
+  uint32 team_size = 6;
+  uint32 team_index = 7;
+  string hero_id = 8;
+}
+
+message Heartbeat { string match_id = 1; string team_id = 2; int64 client_unix_ms = 3; }
+message ReadyStatus { string match_id = 1; uint32 ready = 2; uint32 required = 3; bool scheduled = 4; int64 start_at_unix_ms = 5; }
+message SlVote { string match_id = 1; string team_id = 2; string kind = 3; uint32 votes = 4; uint32 required = 5; bool authorized = 6; bool official = 7; }
+
+message SlRemaining {
+  uint32 combat = 1;
+  uint32 room = 2;
+}
+
+message Progress {
+  string match_id = 1;
+  string team_id = 2;
+  uint32 attempt = 3;
+  uint32 floor = 4;
+  RunState state = 5;
+  int64 elapsed_ms = 6;
+  SlRemaining sl_remaining = 7;
+  uint64 sequence = 8;
+  string state_checksum = 9;
+}
+
+message Result {
+  string match_id = 1;
+  string outcome = 2;
+  bool victory = 3;
+  uint32 best_floor = 4;
+  int64 elapsed_ms = 5;
+  string verification_state = 6;
+  sint32 rating_delta = 7;
+}
+
+message IntegrityReport {
+  string game_version = 1;
+  string game_sha256 = 2;
+  string mod_sha256 = 3;
+  repeated string loaded_assemblies = 4;
+  repeated string harmony_patch_owners = 5;
+  string device_public_key = 6;
+  string pck_sha256 = 7;
+  map<string, string> native_modules = 8;
+}
+
+message TelemetryEvent {
+  string match_id = 1;
+  string team_id = 2;
+  uint64 sequence = 3;
+  int64 client_unix_ms = 4;
+  string event_type = 5;
+  bytes payload = 6;
+  string previous_hash = 7;
+  string hash = 8;
+  string signature = 9;
+}
+
+message RealtimeEnvelope {
+  string type = 1;
+  string request_id = 2;
+  bytes payload = 3;
+}

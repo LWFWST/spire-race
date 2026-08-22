@@ -1,0 +1,12 @@
+{
+  "id": "spire_race",
+  "name": "尖塔竞速",
+  "author": "stsrace",
+  "description": "双队同种子竞速：匹配、排位、房间、排行榜和认证比赛",
+  "version": "0.1.0",
+  "has_dll": true,
+  "has_pck": false,
+  "affects_gameplay": true,
+  "min_game_version": "0.111.0",
+  "dependencies": []
+}

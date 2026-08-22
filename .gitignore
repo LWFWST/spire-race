@@ -1,0 +1,24 @@
+.tools/
+.diagnostics/
+**/bin/
+**/obj/
+**/.idea/
+**/.vscode/
+backend/spire-race-server.exe
+backend/dist/
+backend/coverage.out
+competition-mod/dist/
+competition-mod/generated/
+competition-mod/assets/ui/
+/release/
+/uploader/
+/Slay the Spire 2/
+/spirerace.site_other/
+/mcc.pem
+*.pem
+*.key
+*.crt
+*.csr
+*.user
+*.log
+.env
